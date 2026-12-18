@@ -131,8 +131,8 @@
 
   const repaint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  function recognize(viewport, selection, region) {
-    return chrome.runtime.sendMessage({ type: 'manga-hover-read', viewport, selection, region }).then(result => {
+  function recognize(viewport, selection, region, point) {
+    return chrome.runtime.sendMessage({ type: 'manga-hover-read', viewport, selection, region, point }).then(result => {
       if (!result || result.error) throw new Error(result?.error ?? 'OCR nedokončilo čtení.');
       return result;
     });
@@ -153,7 +153,7 @@
           { x: point.x - 240, y: point.y - 180 },
           { x: point.x + 240, y: point.y + 180 },
         );
-        const scan = { point, region, time: Date.now(), promise: recognize(viewport, selection, region) };
+        const scan = { point, region, time: Date.now(), promise: recognize(viewport, selection, region, point) };
         if (!selection) snapshot = scan;
         scan.promise.catch(() => { if (snapshot === scan) snapshot = undefined; });
         loading = setTimeout(() => {
@@ -169,12 +169,15 @@
         }
       }
       const { region, promise } = snapshot;
-      const { groups, scaleX, scaleY } = await promise;
+      const { groups, scaleX, scaleY, isolated } = await promise;
       if (sequence !== request) return;
       clearTimeout(loading);
       const group = mangaHoverGeometry.nearest(groups, (point.x - region.x) * scaleX, (point.y - region.y) * scaleY);
       if (group) await translate(group.text, point, request);
-      else bubble.hidden = true;
+      else if (isolated && cached) {
+        snapshot = undefined;
+        await read(point);
+      } else bubble.hidden = true;
     } catch {
       if (sequence === request) show('Obrázek se nepodařilo přečíst. Zkus vybrat oblast pomocí Alt + tažení.', point);
     } finally {

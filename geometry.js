@@ -23,7 +23,7 @@
     return plausible.length >= 2 && plausible.length / tokens.length >= .7 && average >= 52;
   }
 
-  function textLines(tsv) {
+  function textLines(tsv, isolated = false) {
     const lines = new Map();
     for (const row of tsv.trim().split('\n').slice(1)) {
       const [level, page, block, paragraph, line, , x, y, w, h, confidence, ...words] = row.split('\t');
@@ -32,14 +32,14 @@
         lines.set(id, { x: +x, y: +y, w: +w, h: +h, words: [] });
       } else if (level === '5' && words.join('').trim() && lines.has(id)) {
         const entry = lines.get(id);
-        const text = words.join(' ').trim();
+        const text = words.join(' ').trim().replace(/([a-z?!])\/{1,2}$/i, '$1!');
         // Keep only recognizable words and their punctuation in the translated source.
-        if (+confidence >= 30 && /^[“‘"'(….,!?-]*(?:[a-z]+(?:['’-][a-z]+)*|[0-9]+)[”’"').,!?…:-]*$/i.test(text)) {
+        if ((isolated || +confidence >= 30) && /^[“‘"'(….,!?-]*(?:[a-z]+(?:['’-][a-z]+)*|[0-9]+)[”’"').,!?…:-]*$/i.test(text)) {
           entry.words.push({ text, confidence: +confidence });
         }
       }
     }
-    return [...lines.values()].filter(line => line.words.some(word => word.confidence >= 42 && /[A-Z]/i.test(word.text)));
+    return [...lines.values()].filter(line => line.words.some(word => (isolated || word.confidence >= 42) && /[A-Z]/i.test(word.text)));
   }
 
   function groupLines(lines) {
