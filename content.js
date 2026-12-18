@@ -131,8 +131,8 @@
 
   const repaint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-  function recognize(viewport, selection) {
-    return chrome.runtime.sendMessage({ type: 'manga-hover-read', viewport, selection }).then(result => {
+  function recognize(viewport, selection, region) {
+    return chrome.runtime.sendMessage({ type: 'manga-hover-read', viewport, selection, region }).then(result => {
       if (!result || result.error) throw new Error(result?.error ?? 'OCR nedokončilo čtení.');
       return result;
     });
@@ -144,10 +144,16 @@
     const viewport = { width: innerWidth, height: innerHeight };
     let loading;
     try {
-      await repaint();
+      const cached = snapshot && Date.now() - snapshot.time <= 12000 &&
+        Math.abs(point.x - snapshot.point.x) <= 100 && Math.abs(point.y - snapshot.point.y) <= 70;
+      if (selection || !cached) await repaint();
       if (sequence !== request || !enabled) return;
-      if (selection || !snapshot || Date.now() - snapshot.time > 12000) {
-        const scan = { time: Date.now(), promise: recognize(viewport, selection) };
+      if (selection || !cached) {
+        const region = selection ?? rectangle(
+          { x: point.x - 240, y: point.y - 180 },
+          { x: point.x + 240, y: point.y + 180 },
+        );
+        const scan = { point, region, time: Date.now(), promise: recognize(viewport, selection, region) };
         if (!selection) snapshot = scan;
         scan.promise.catch(() => { if (snapshot === scan) snapshot = undefined; });
         loading = setTimeout(() => {
@@ -162,11 +168,13 @@
           return;
         }
       }
-      const { groups, scaleX, scaleY } = await snapshot.promise;
+      const { region, promise } = snapshot;
+      const { groups, scaleX, scaleY } = await promise;
       if (sequence !== request) return;
       clearTimeout(loading);
-      const group = mangaHoverGeometry.nearest(groups, point.x * scaleX, point.y * scaleY);
+      const group = mangaHoverGeometry.nearest(groups, (point.x - region.x) * scaleX, (point.y - region.y) * scaleY);
       if (group) await translate(group.text, point, request);
+      else bubble.hidden = true;
     } catch {
       if (sequence === request) show('Obrázek se nepodařilo přečíst. Zkus vybrat oblast pomocí Alt + tažení.', point);
     } finally {
@@ -216,11 +224,11 @@
       if (text && text.length >= 8 && text.length <= 2500 &&
           !block.closest('[contenteditable]:not([contenteditable="false"]), [lang="cs"], [lang^="cs-"]')) {
         const request = sequence;
-        timer = setTimeout(() => translate(text, point, request, false), 420);
+        timer = setTimeout(() => translate(text, point, request, false), 180);
       }
       return;
     }
-    timer = setTimeout(() => read(point), 420);
+    timer = setTimeout(() => read(point), 180);
   }
 
   function startSelection(event) {
