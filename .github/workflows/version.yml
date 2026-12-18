@@ -1,0 +1,58 @@
+name: Bump extension version
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'manifest.json'
+      - '**.js'
+      - '**.html'
+      - '**.css'
+      - 'vendor/**'
+      - '!vendor/*LICENSE*'
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Increment patch version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Another merge may reach main while this job is running.
+          for attempt in 1 2 3; do
+            version=$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("manifest.json")
+          source = path.read_text()
+          current = json.loads(source)["version"]
+          major, minor, patch = map(int, current.split("."))
+          if patch >= 65535:
+              raise SystemExit("Patch limit reached. Increment the minor version first.")
+          version = f"{major}.{minor}.{patch + 1}"
+          path.write_text(source.replace(f'"{current}"', f'"{version}"', 1))
+          print(version)
+          PY
+            )
+            git commit -m "Bump extension version to $version" -- manifest.json
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            git fetch origin main
+            # A push can succeed even if its response was lost.
+            if git merge-base --is-ancestor HEAD FETCH_HEAD; then
+              exit 0
+            fi
+            git switch --detach FETCH_HEAD
+          done
+          exit 1
