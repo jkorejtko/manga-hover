@@ -16,11 +16,10 @@ function getWorker() {
   return workerPromise;
 }
 
-async function read({ image, viewport, selection }) {
+async function read({ image, viewport, selection, region: area }) {
   const bitmap = await createImageBitmap(await (await fetch(image)).blob());
   const scaleX = bitmap.width / viewport.width;
   const scaleY = bitmap.height / viewport.height;
-  const area = selection ?? { x: 0, y: 0, width: viewport.width, height: viewport.height };
   const x = Math.max(0, Math.floor(area.x * scaleX));
   const y = Math.max(0, Math.floor(area.y * scaleY));
   const width = Math.min(bitmap.width - x, Math.ceil(area.width * scaleX));
@@ -29,7 +28,7 @@ async function read({ image, viewport, selection }) {
     bitmap.close();
     return { text: '' };
   }
-  const desiredScale = selection ? 2.5 : 1.65;
+  const desiredScale = selection ? 2.5 : 2;
   const factor = Math.min(2.5, Math.max(1, desiredScale / scaleY), 4000 / Math.max(width, height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.ceil(width * factor);
@@ -52,7 +51,7 @@ async function read({ image, viewport, selection }) {
     const center = mangaHoverGeometry.nearest(groups, canvas.width / 2, canvas.height / 2);
     return { text: center?.text ?? '' };
   }
-  return { groups, scaleX: canvas.width / viewport.width, scaleY: canvas.height / viewport.height };
+  return { groups, scaleX: canvas.width / area.width, scaleY: canvas.height / area.height };
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, respond) => {

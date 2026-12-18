@@ -32,7 +32,11 @@
         lines.set(id, { x: +x, y: +y, w: +w, h: +h, words: [] });
       } else if (level === '5' && words.join('').trim() && lines.has(id)) {
         const entry = lines.get(id);
-        entry.words.push({ text: words.join(' ').trim(), confidence: +confidence });
+        const text = words.join(' ').trim();
+        // Keep only recognizable words and their punctuation in the translated source.
+        if (+confidence >= 30 && /^[“‘"'(….,!?-]*(?:[a-z]+(?:['’-][a-z]+)*|[0-9]+)[”’"').,!?…:-]*$/i.test(text)) {
+          entry.words.push({ text, confidence: +confidence });
+        }
       }
     }
     return [...lines.values()].filter(line => line.words.some(word => word.confidence >= 42 && /[A-Z]/i.test(word.text)));

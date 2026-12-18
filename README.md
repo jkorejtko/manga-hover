@@ -14,7 +14,7 @@ Unpacked extension for desktop Google Chrome 138+ that translates English manga,
 
 ## Usage
 
-- **Hover over a speech bubble:** On the first hover in the current viewport, the extension runs OCR on the visible image and shows the Czech translation next to the cursor, with the recognized English source text underneath.
+- **Hover over a speech bubble:** The extension runs OCR around the pointer, briefly reuses nearby results, and shows the Czech translation next to the cursor, with the recognized English source text underneath.
 - **Manual area selection:** If OCR merges neighboring bubbles or misses text, hold **Alt** (**⌥ Option** on macOS) and drag a box around a single bubble. Dismiss a manual selection with **Esc**, scrolling, or clicking outside.
 - **Plain page text:** Hovering over regular English paragraphs, headings, blockquotes, or captions translates them as well.
 - **Navigation:** Re-enable the extension after a full page load. In single-page readers that switch chapters without reloading, it stays active.
