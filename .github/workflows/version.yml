@@ -23,7 +23,21 @@ jobs:
           ref: main
           fetch-depth: 0
       - name: Increment patch version
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.event.after }}
         run: |
+          # Compare the entire push, including all commits in a merged PR.
+          version_at() {
+            git show "$1:manifest.json" | python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])'
+          }
+          before=$(version_at "$BEFORE_SHA")
+          after=$(version_at "$AFTER_SHA")
+          if [ "$before" != "$after" ]; then
+            echo "Manifest version already changed from $before to $after. Skipping patch bump."
+            exit 0
+          fi
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
